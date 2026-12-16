@@ -9034,16 +9034,18 @@ applyUiScale();
 (function(){
 const LS_OPS = 'swtorDebugOps', LS_ON = 'swtorDebugOn';
 const DBG = { on:false, baked:[], local:[] };
+// Debug editing only exists on the local copy (file or localhost), never on the live site.
+const DEBUG_ALLOWED = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const BASE_ORIG = JSON.parse(JSON.stringify(BASE_SKILLS));
 const ICON_ORIG = {};            // "cls|name" -> original override (or undefined)
 
 try { DBG.baked = JSON.parse(document.getElementById('debug-edits-baked').textContent || '[]'); } catch(e){ DBG.baked = []; }
-try { DBG.local = JSON.parse(localStorage.getItem(LS_OPS) || '[]'); } catch(e){ DBG.local = []; }
+if(DEBUG_ALLOWED){ try { DBG.local = JSON.parse(localStorage.getItem(LS_OPS) || '[]'); } catch(e){ DBG.local = []; } }
 { // drop local ops that have since been baked into the file
   const ids = new Set(DBG.baked.map(o=> o.id));
   const before = DBG.local.length;
   DBG.local = DBG.local.filter(o=> !ids.has(o.id));
-  if(DBG.local.length !== before) saveLocal();
+  if(DEBUG_ALLOWED && DBG.local.length !== before) saveLocal();
 }
 function saveLocal(){
   try { localStorage.setItem(LS_OPS, JSON.stringify(DBG.local)); }
@@ -9241,6 +9243,7 @@ importInput.onchange = ()=>{
 };
 
 function setOn(on){
+  if(on && !DEBUG_ALLOWED) return;
   DBG.on = on;
   try { localStorage.setItem(LS_ON, on ? '1' : ''); } catch(e){}
   document.body.classList.toggle('dbg-on', on);
