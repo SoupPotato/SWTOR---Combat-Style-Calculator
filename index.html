@@ -1238,6 +1238,14 @@ h1 span{color:var(--dim); font-weight:600;}
 .tile.picked .tile-art img{filter:saturate(1.1) brightness(1.05);}
 .tile.picked .tile-art svg{stroke:#48d8f0;}
 .tile.dim{opacity:0.55;}
+/* secondary choice (right-click): orange frame, softer than the main pick */
+.tile.second{
+  border-color:#ff9a2e;
+  box-shadow:0 0 0 1px rgba(255,154,46,0.85), 0 0 6px rgba(255,154,46,0.6), 0 0 14px rgba(255,154,46,0.3);
+}
+.tile.second .tile-art img{filter:saturate(0.8) brightness(0.88);}
+.tile.second .tile-art svg{stroke:#ff9a2e;}
+.global-tooltip .tip-second{ display:block; margin-top:6px; color:#ff9a2e; font-weight:700; font-size:11px; letter-spacing:1px; }
 .tile.locked{cursor:pointer; filter:grayscale(0.55) brightness(0.72);}
 .tile.locked:hover{transform:none; border-color:rgba(255,255,255,0.12);}
 .tile.blank{
@@ -6971,9 +6979,10 @@ function buildRows(key){
 }
 
 let picks = {};
+let picks2 = {};   // secondary (right-click) choices: picks2[disc][tierIdx] = option index
 function initPicks(){
-  picks = {};
-  DISC_KEYS.forEach(k=>{ picks[k] = {}; });
+  picks = {}; picks2 = {};
+  DISC_KEYS.forEach(k=>{ picks[k] = {}; picks2[k] = {}; });
 }
 initPicks();
 initDrawnSegments();
@@ -7571,7 +7580,7 @@ function buzzLockNote(){
 }
 
 let tooltipTimer = null;
-const TOOLTIP_DELAY = 500;   // ms to hover before the tooltip appears
+const TOOLTIP_DELAY = 250;   // ms to hover before the tooltip appears
 
 const TOOLTIP_GAP = 18;      // px to the right of the cursor
 
@@ -7836,6 +7845,30 @@ function syncPulse(tile){
   tile.style.setProperty('--pulse-delay', pulseStamp.val);
 }
 
+/* Left-click: main pick (deselecting clears every tier above, main and secondary).
+   Right-click: secondary pick, shown in orange; it never unlocks anything. */
+function clickChoice(key, idx, oi, locked){
+  if(locked){ buzzLockNote(); return; }
+  if(!picks2[key]) picks2[key] = {};
+  if(picks[key][idx] === oi){
+    for(let j=idx; j<8; j++) delete picks[key][j];
+    for(let j=idx+1; j<8; j++) delete picks2[key][j];
+  } else {
+    picks[key][idx] = oi;
+    if(picks2[key][idx] === oi) delete picks2[key][idx];
+  }
+  render();
+}
+function secondChoice(e, key, idx, oi, locked){
+  e.preventDefault();
+  if(locked){ buzzLockNote(); return; }
+  if(!picks2[key]) picks2[key] = {};
+  if(picks[key][idx] === oi) return;              // already the main pick
+  if(picks2[key][idx] === oi) delete picks2[key][idx];
+  else picks2[key][idx] = oi;
+  render();
+}
+
 function renderColumn(key){
   const d = DATA[key];
   const total = Object.keys(picks[key]).length;
@@ -7873,7 +7906,7 @@ function renderColumn(key){
 
   col.querySelector('.col-reset').onclick = (e)=>{
     e.stopPropagation();
-    picks[key] = {};
+    picks[key] = {}; picks2[key] = {};
     render();
   };
 
@@ -7927,23 +7960,17 @@ function renderColumn(key){
           // selectable so the connector chain can be tested before real data
           const chosenB = picks[key][idx];
           const isPickedB = chosenB === oi;
-          const isDimB = chosenB !== undefined && !isPickedB;
+          const isSecondB = !isPickedB && (picks2[key]||{})[idx] === oi;
+          const isDimB = chosenB !== undefined && !isPickedB && !isSecondB;
           const tile = document.createElement('div');
-          tile.className = 'tile blank' + (isPickedB?' picked':'') + (isDimB?' dim':'') + (locked?' locked':'');
+          tile.className = 'tile blank' + (isPickedB?' picked':'') + (isSecondB?' second':'') + (isDimB?' dim':'') + (locked?' locked':'');
           tile.style.gridColumn = oi + 1;
           tile.setAttribute('data-ability', `blank-${idx}-${oi}`);
           tile._dbg = {t:'node', disc:key, level:node.level, i:oi};
           const lockNoteB = locked ? `<span class="tip-locked">LOCKED — pick a talent at the tier below first.</span>` : '';
           wireTooltip(tile, `<b>Not yet added</b>This talent hasn't been filled in yet.${lockNoteB}`);
-          tile.onclick = ()=>{
-            if(locked){ buzzLockNote(); return; }
-            if(picks[key][idx] === oi){
-              for(let j=idx; j<8; j++) delete picks[key][j];
-            } else {
-              picks[key][idx] = oi;
-            }
-            render();
-          };
+          tile.onclick = ()=> clickChoice(key, idx, oi, locked);
+          tile.oncontextmenu = (e)=> secondChoice(e, key, idx, oi, locked);
           tilesRow.appendChild(tile);
           return;
         }
@@ -7951,10 +7978,11 @@ function renderColumn(key){
         const icon = opt.icon ? {type:'img', src:opt.icon} : iconFor(opt.name, opt.tag);
         const iconHTML = icon.type==='img' ? `<img src="${icon.src}" alt="">` : icon.markup;
         const isPicked = chosen===oi;
-        const isDim = chosen!==undefined && !isPicked;
+        const isSecond = !isPicked && (picks2[key]||{})[idx] === oi;
+        const isDim = chosen!==undefined && !isPicked && !isSecond;
 
         const tile = document.createElement('div');
-        tile.className = 'tile' + (isPicked?' picked':'') + (isDim?' dim':'') + (locked?' locked':'');
+        tile.className = 'tile' + (isPicked?' picked':'') + (isSecond?' second':'') + (isDim?' dim':'') + (locked?' locked':'');
         tile.setAttribute('data-ability', opt.name);
         tile._dbg = {t:'node', disc:key, level:node.level, i:oi};
         const lockNote = locked ? `<span class="tip-locked">LOCKED — pick a talent at the tier below first.</span>` : '';
@@ -7962,17 +7990,9 @@ function renderColumn(key){
         const optPassive = (opt.passive !== undefined) ? opt.passive : !ACTIVE_CHOICES.has(opt.name);
         const kindSub = optPassive ? '<span class="tip-sub">Passive</span>' : '';
         const optReplaces = opt.replaces ? `<span class="tip-replaces">Replaces ${opt.replaces}.</span>` : '';
-        wireTooltip(tile, `<b>${opt.name}${kindSub}</b>${opt.desc}${optReplaces}<span class="tip-tag">${opt.tag}</span>${lockNote}`);
-        tile.onclick = ()=>{
-          if(locked){ buzzLockNote(); return; }
-          if(picks[key][idx]===oi){
-            // deselecting breaks the chain — clear every pick above this tier too
-            for(let j=idx; j<8; j++) delete picks[key][j];
-          } else {
-            picks[key][idx] = oi;
-          }
-          render();
-        };
+        wireTooltip(tile, `<b>${opt.name}${kindSub}</b>${opt.desc}${optReplaces}<span class="tip-tag">${opt.tag}</span>${isSecond ? '<span class="tip-second">SECONDARY CHOICE</span>' : ''}${lockNote}`);
+        tile.onclick = ()=> clickChoice(key, idx, oi, locked);
+        tile.oncontextmenu = (e)=> secondChoice(e, key, idx, oi, locked);
         tilesRow.appendChild(tile);
       });
     } else if(row.specActive.length){
