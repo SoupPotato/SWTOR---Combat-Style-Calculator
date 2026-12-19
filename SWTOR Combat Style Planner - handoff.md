@@ -9,8 +9,7 @@ Working style SourApple wants: keep token usage low, one combined script per ste
 - Base Skills / Passives box (right-hand column) is imported for: Guardian, Juggernaut, Sentinel, Marauder, Shadow, Assassin, Sage, Sorcerer, Scoundrel.
 - Still placeholders: **Mercenary** (5 "Description not yet added." entries). Not yet imported: **Commando, Sniper, Gunslinger, Operative, Powertech, Vanguard** (check `BASE_SKILLS` for exactly which keys exist).
 - 8.0 row: every tree has an extra top row at **level 83**, with one spec active (centre column) and one passive (right column).
-  - Done: **Mercenary, Marauder, Sentinel, Juggernaut, Assassin, Sorcerer, Sniper, Operative, Powertech, Guardian, Shadow, Sage** (all 3 trees each). These 83 rows came from SourApple's debug edits, baked in `#debug-edits-baked`.
-  - All other trees show blank "Not yet added" placeholders. **Commando / Gunnery** mirrors Arsenal and has not been done. Ask SourApple before copying.
+  - Done: **all 16 classes, all 3 trees each**. Everything except Arsenal's original entries came from SourApple's debug edits, baked in `#debug-edits-baked`.
 - Debug edit mode (Ctrl+Shift+D or `#debug`): edit/add/delete tiles, per-slot icons (`icon` field on an item wins over `iconFor`), existing-icon picker, near-duplicate warning. Edits are op lists in localStorage (`swtorDebugOps`); SourApple exports `swtor-debug-edits.json`. To bake: append the exported ops verbatim (keep their `id`s so the browser copy is dropped) to the JSON in `<script id="debug-edits-baked">`, escaping `<` as `\u003c`.
 
 ## Code map (search the file for these names)
@@ -40,8 +39,6 @@ Working style SourApple wants: keep token usage low, one combined script per ste
 - Icon registration: fingerprint at 52x52, reuse near-duplicates, add a class override when same-named art differs, and make sure the previous `REAL_ICONS` entry ends with a comma before appending.
 
 ## Open questions for SourApple
-- Real names, icons and descriptions for the level 83 abilities in every other tree.
-- Whether Commando / Gunnery should mirror Arsenal's new 83 row.
 - Corrected text for Sentinel's Searing Saber and Fervor (the sheet text looked copied from Marauder: "bleed effects", Vicious Slash etc.).
 - Whether Focus Guardian's Shii-Cho Mastery should replace Shii-Cho Form.
-- (Settled, not a question) Powertech / Advanced Prototype 83 active has no `replaces` and odd wording on purpose: it matches the in-game text. Leave it unless the devs fix it.
+- (Settled, not a question) Powertech / Advanced Prototype 83 active replaces Shoulder Cannon (SourApple added this later). Its wording starting at "Once loaded" matches the game: leave it.
